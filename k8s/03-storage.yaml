@@ -1,0 +1,30 @@
+# ⚠️ En production, préférez un stockage objet externe (S3 / DigitalOcean Spaces /
+# Cloudflare R2 + driver Laravel "s3") pour les fichiers uploadés (images produits,
+# événements, avatars) plutôt qu'un PVC : ça évite les soucis de PVC "ReadWriteMany"
+# (peu de providers le supportent, RWO limite à un seul pod pouvant écrire à la fois,
+# ce qui empêche de scaler l'app à plusieurs replicas). Le PVC ci-dessous est fourni
+# comme solution de repli simple pour un déploiement mono-replica.
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kufuli-storage-pvc
+  namespace: kufuli
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kufuli-mysql-pvc
+  namespace: kufuli
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi

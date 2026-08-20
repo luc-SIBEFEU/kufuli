@@ -1,0 +1,75 @@
+# ⚠️ En production, préférez une base de données managée (AWS RDS, DigitalOcean
+# Managed MySQL, PlanetScale, etc.) plutôt que MySQL en StatefulSet dans le cluster :
+# sauvegardes automatiques, haute dispo, patchs de sécurité gérés pour vous. Le
+# StatefulSet ci-dessous reste utile pour un environnement de test/staging ou un
+# petit déploiement où le budget ne permet pas encore une base managée.
+# Si vous utilisez une base managée : supprimez ce fichier et pointez simplement
+# DB_HOST (dans le ConfigMap) vers l'hôte fourni par votre provider.
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kufuli-mysql
+  namespace: kufuli
+spec:
+  serviceName: kufuli-mysql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kufuli-mysql
+  template:
+    metadata:
+      labels:
+        app: kufuli-mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              valueFrom:
+                configMapKeyRef: { name: kufuli-config, key: DB_DATABASE }
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef: { name: kufuli-secret, key: DB_USERNAME }
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: kufuli-secret, key: DB_PASSWORD }
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: kufuli-secret, key: DB_ROOT_PASSWORD }
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+          readinessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "localhost"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "localhost"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: { cpu: "250m", memory: "512Mi" }
+            limits: { cpu: "1", memory: "1Gi" }
+      volumes:
+        - name: mysql-data
+          persistentVolumeClaim:
+            claimName: kufuli-mysql-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kufuli-mysql
+  namespace: kufuli
+spec:
+  selector:
+    app: kufuli-mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+  clusterIP: None  # headless, adapté à un StatefulSet

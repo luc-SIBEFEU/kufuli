@@ -1,0 +1,74 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_ENV: local
+    image: kufuli-app:local
+    container_name: kufuli-app
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file: .env
+    environment:
+      APP_ENV: local
+      DB_HOST: mysql
+      DB_DATABASE: kufuli
+      DB_USERNAME: kufuli
+      DB_PASSWORD: kufuli_secret
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailhog
+      MAIL_PORT: 1025
+    volumes:
+      # Montage du code en dev pour voir les changements sans rebuild d'image.
+      # (à retirer en production : l'image doit être auto-suffisante)
+      - ./:/var/www/html
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.0.46
+    container_name: kufuli-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: kufuli
+      MYSQL_USER: kufuli
+      MYSQL_PASSWORD: kufuli_secret
+      MYSQL_ROOT_PASSWORD: root_secret
+    ports:
+      - "3306:3306"
+    volumes:
+      - kufuli_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_secret"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: kufuli-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: root
+      PMA_PASSWORD: root_secret
+    ports:
+      - "8081:80"
+    depends_on:
+      - mysql
+
+  # Capture tous les emails envoyés en dev (pro-forma, etc.) sans les délivrer réellement.
+  # Interface web : http://localhost:8025
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: kufuli-mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  kufuli_mysql_data:
