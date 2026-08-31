@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kufuli-config
+  namespace: kufuli
+data:
+  APP_NAME: "Kufuli"
+  APP_ENV: "production"
+  APP_DEBUG: "false"
+  APP_URL: "https://www.kufulis.com"
+
+  DB_CONNECTION: "mysql"
+  DB_HOST: "kufuli-mysql"
+  DB_PORT: "3306"
+  DB_DATABASE: "kufuli"
+
+  MAIL_MAILER: "smtp"
+  MAIL_PORT: "587"
+  MAIL_ENCRYPTION: "tls"
+  MAIL_FROM_ADDRESS: "noreply@kufulis.com"
+  MAIL_FROM_NAME: "Kufuli"
+
+  # Aangaraa Pay (URLs de callback/notify pointant vers le domaine public)
+  MTN_CALLBACK_URL: "https://www.kufulis.com/callback/mtn"
+  MTN_NOTIFY_URL: "https://www.kufulis.com/notify/mtn"
+  ORANGE_CALLBACK_URL: "https://www.kufulis.com/callback/orange"
+  ORANGE_NOTIFY_URL: "https://www.kufulis.com/notify/orange"
+
+  ADMIN_NOTIFICATION_EMAIL: "pialoatech@gmail.com"

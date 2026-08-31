@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kufuli-app
+  namespace: kufuli
+  labels:
+    app: kufuli-app
+spec:
+  # ⚠️ IMPORTANT : avec 2 replicas partageant le PVC "kufuli-storage-pvc" en
+  # ReadWriteOnce, la plupart des providers cloud refuseront de monter le volume
+  # sur 2 pods à la fois (sauf s'ils sont sur le même nœud, ou si votre StorageClass
+  # supporte ReadWriteMany, ex: NFS, EFS, Azure Files, Filestore). Trois options :
+  #   1) Repassez à replicas: 1 (simple, mais aucune haute dispo pour la partie web) ;
+  #   2) Utilisez une StorageClass RWX pour kufuli-storage-pvc ;
+  #   3) (Recommandé) Basculez le disk Laravel "public" vers S3/Spaces/R2 (config/filesystems.php,
+  #      driver "s3") : plus de PVC partagé du tout, et l'app devient scalable sans contrainte.
+  replicas: 2
+  selector:
+    matchLabels:
+      app: kufuli-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: kufuli-app
+    spec:
+      containers:
+        - name: kufuli-app
+          image: REGISTRY/kufuli-app:TAG   # ex: registry.digitalocean.com/monrepo/kufuli-app:1.0.3
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef: { name: kufuli-config }
+            - secretRef: { name: kufuli-secret }
+          volumeMounts:
+            - name: storage
+              mountPath: /var/www/html/storage/app/public
+          readinessProbe:
+            httpGet: { path: /up, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /up, port: 8080 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: "150m", memory: "256Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: kufuli-storage-pvc
+

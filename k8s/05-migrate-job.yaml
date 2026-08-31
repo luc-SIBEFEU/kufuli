@@ -1,0 +1,27 @@
+# Ce Job lance les migrations UNE SEULE FOIS, séparément du rollout de l'app,
+# pour éviter que plusieurs pods ne migrent en parallèle lors d'un scale-up.
+#
+# Usage recommandé (à chaque nouvelle version) :
+#   kubectl apply -f k8s/05-migrate-job.yaml --namespace=kufuli
+#   kubectl wait --for=condition=complete job/kufuli-migrate --namespace=kufuli --timeout=120s
+#   kubectl delete job kufuli-migrate --namespace=kufuli   # nettoyage avant le prochain déploiement
+#
+# En CI/CD, ces 3 commandes s'enchaînent automatiquement avant le "kubectl apply" du Deployment.
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kufuli-migrate
+  namespace: kufuli
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: REGISTRY/kufuli-app:TAG   # même image que le Deployment — à substituer en CI
+          command: ["php", "artisan", "migrate", "--force"]
+          envFrom:
+            - configMapRef: { name: kufuli-config }
+            - secretRef: { name: kufuli-secret }

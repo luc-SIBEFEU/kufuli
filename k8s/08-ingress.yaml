@@ -1,0 +1,40 @@
+# Suppose un ingress-controller nginx déjà installé, et cert-manager pour le TLS
+# automatique via Let's Encrypt (ClusterIssuer "letsencrypt-prod" à créer une fois
+# par cluster : https://cert-manager.io/docs/configuration/acme/).
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kufuli-ingress
+  namespace: kufuli
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - www.kufulis.com
+        - kufulis.com
+      secretName: kufuli-tls
+  rules:
+    - host: www.kufulis.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kufuli-app
+                port:
+                  number: 80
+    - host: kufulis.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kufuli-app
+                port:
+                  number: 80
